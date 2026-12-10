@@ -1,4 +1,4 @@
-"""Haze GPU Studio bootstrap. The notebook downloads this file and runs it only if its SHA-256 matches the one written in
+"""Haze Upscaler bootstrap. The notebook downloads this file and runs it only if its SHA-256 matches the one written in
 the notebook. It installs the current worker bundle (pinned by latest.json), starts it on localhost with a fresh random
 token, opens a Cloudflare quick tunnel and shows one button, Connect to Haze. The button's link carries the tunnel
 name and the token after a '#', which the browser never sends to any server."""
@@ -19,9 +19,9 @@ from pathlib import Path
 RAW_BASE = 'https://raw.githubusercontent.com/Just-Haze/haze-studio-colab/main/'
 LATEST_URL = RAW_BASE + 'dist/latest.json'
 DEFAULT_SITE = 'https://tikhaze.com'
-# Where the Connect button may point. The notebook's SITE field is editable, but the token is never sent anywhere else.
+# Where the Connect button may point. The notebook has no field for it; a developer can set HAZE_SITE, and only these are accepted.
 ALLOWED_SITES = ('https://tikhaze.com', 'https://hazemethod.xyz')
-ROOT = Path('/content/haze-studio')
+ROOT = Path('/content/haze-upscaler')
 WORK = Path('/content/haze-work')
 PORT = 8000
 CLOUDFLARED_VERSION = '2026.11.2'
@@ -54,7 +54,7 @@ def clean_site(site: str) -> str:
     site = (site or DEFAULT_SITE).strip().rstrip('/')
     if site in ALLOWED_SITES or re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:\d{1,5})?', site):
         return site
-    raise BootError('SITE must be https://tikhaze.com. Put it back and run the cell again.', 'site')
+    raise BootError('HAZE_SITE is not an allowed address. Remove it, or set it to https://tikhaze.com, and run the cell again.', 'site')
 
 
 def has_gpu() -> bool:
@@ -80,23 +80,23 @@ def install(latest_url: str, root: Path, expected_sha256: str, expected_version:
     """Installs the worker bundle. The notebook carries the bundle's SHA-256 and version, so latest.json (which lives in a
     repo anyone with write access could change) can only say where to download it, never which bundle to trust."""
     if not SHA_RE.fullmatch(expected_sha256 or '') or not VERSION_RE.fullmatch(expected_version or ''):
-        raise BootError('This notebook is out of date. Open the latest one from tikhaze.com/gpu.', 'outdated')
+        raise BootError('This notebook is out of date. Open the latest one from tikhaze.com/upscaler.', 'outdated')
     try:
         meta = json.loads(_get(latest_url))
         version, url, sha = meta['version'], meta['url'], meta['sha256']
     except (ValueError, KeyError, TypeError):
-        raise BootError('The Haze Studio download could not be read. Run the cell again.', 'damaged') from None
+        raise BootError('The Haze Upscaler download could not be read. Run the cell again.', 'damaged') from None
     if not (isinstance(version, str) and VERSION_RE.fullmatch(version) and isinstance(url, str) and url.startswith(RAW_BASE)
             and isinstance(sha, str) and SHA_RE.fullmatch(sha)):
-        raise BootError('The Haze Studio download looks wrong. Run the cell again.', 'damaged')
+        raise BootError('The Haze Upscaler download looks wrong. Run the cell again.', 'damaged')
     if version != expected_version or sha != expected_sha256:
-        raise BootError('The Haze Studio download is not the one this notebook expects. Get the latest notebook from tikhaze.com/gpu.', 'outdated')
+        raise BootError('The Haze Upscaler download is not the one this notebook expects. Get the latest notebook from tikhaze.com/upscaler.', 'outdated')
     app = Path(root) / version
     if (app / 'haze_studio' / 'server.py').exists():
         return app
     data = _get(url)
     if hashlib.sha256(data).hexdigest() != expected_sha256:
-        raise BootError('The Haze Studio download was damaged. Run the cell again.', 'damaged')
+        raise BootError('The Haze Upscaler download was damaged. Run the cell again.', 'damaged')
     staging = Path(root) / f'.{version}.part'
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
@@ -130,7 +130,7 @@ def wait_up(token: str, port: int = PORT, seconds: int = 90) -> None:
             return
         except OSError:
             time.sleep(0.5)
-    raise BootError('Haze Studio did not start. Run the cell again.', 'start')
+    raise BootError('Haze Upscaler did not start. Run the cell again.', 'start')
 
 
 def tunnel(port: int = PORT) -> str:
@@ -159,17 +159,17 @@ def tunnel_url(text: str) -> str | None:
 
 
 def connect_link(site: str, tunnel: str, token: str) -> str:
-    """{site}/gpu#c={subdomain}~{token}: the fragment is read by the page and wiped, and is never sent to a server."""
+    """{site}/upscaler#c={subdomain}~{token}: the fragment is read by the page and wiped, and is never sent to a server."""
     m = re.fullmatch(rf'https://({SUBDOMAIN})\.trycloudflare\.com', tunnel)
     if not m:
         raise BootError('The private link looked wrong. Run the cell again.', 'link')
-    return f'{site}/gpu#c={m.group(1)}~{token}'
+    return f'{site}/upscaler#c={m.group(1)}~{token}'
 
 
 # --- the card ------------------------------------------------------------------------------------------------------
 # What the person sees under the cell: one designed card, updated in place as each stage is really reached. It is plain
 # inline HTML and CSS: no script, no image, no font and no address other than Haze's own is ever loaded or called.
-STEPS = ('GPU found', 'Haze Studio downloaded and checked', 'Models ready', 'Private link open')
+STEPS = ('GPU found', 'Haze Upscaler downloaded and checked', 'Models ready', 'Private link open')
 WORKING = ('Looking for your GPU', 'Downloading and checking', 'Starting the worker', 'Opening your private link')
 QUIET_LINE = 'Your files go from your browser to this session. Nothing is stored after it ends.'
 # The real Haze wordmark (assets/logo.svg on the site), path data unchanged. Never redrawn.
@@ -186,17 +186,17 @@ ICON_ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><pat
 ERRORS = {
     'no_gpu': ('No GPU on this session', 'Colab is running on a plain processor, so there is nothing to speed up.',
                ['Open Runtime, then Change runtime type.', 'Pick T4 GPU and press Save.', 'Press play on this cell again.']),
-    'damaged': ('The download was damaged', 'Nothing was installed. Haze Studio only runs files it has checked.',
+    'damaged': ('The download was damaged', 'Nothing was installed. Haze Upscaler only runs files it has checked.',
                 ['Run the cell again.', 'If it keeps happening, check your connection.']),
-    'outdated': ('This notebook is out of date', 'A newer Haze Studio is out and this copy does not match it.',
+    'outdated': ('This notebook is out of date', 'A newer Haze Upscaler is out and this copy does not match it.',
                  ['Open the newest notebook from the Haze page and press play there.']),
     'link': ('The private link could not open', 'Your GPU is fine. Only the link to it did not start.',
              ['Run the cell again.']),
     'link_lost': ('The private link stopped', 'Your GPU session is fine, but the link to it closed.', ['Run the cell again.']),
-    'worker_lost': ('Haze Studio stopped', 'The worker on this GPU ended, so files from this session are gone.', ['Run the cell again.']),
-    'start': ('Haze Studio did not start', 'The worker did not answer in time.', ['Run the cell again.']),
-    'site': ('The Advanced field was changed', 'The Connect button only opens Haze.',
-             ['Put SITE back to https://tikhaze.com.', 'Press play again.']),
+    'worker_lost': ('Haze Upscaler stopped', 'The worker on this GPU ended, so files from this session are gone.', ['Run the cell again.']),
+    'start': ('Haze Upscaler did not start', 'The worker did not answer in time.', ['Run the cell again.']),
+    'site': ('That site address is not allowed', 'HAZE_SITE must be https://tikhaze.com. Nothing was started.',
+             ['Remove HAZE_SITE, or set it to https://tikhaze.com.', 'Press play again.']),
 }
 DEFAULT_ERROR = ('Something went wrong', '', ['Run the cell again.'])
 
@@ -401,7 +401,7 @@ def render(card: Card) -> str:
         items = ''.join(f'<li>{_e(t)}</li>' for t in todo)
         tail = f'<hr class="hz-rule"><ol class="hz-todo">{items}</ol>'
         if card.error[0] == 'outdated':
-            tail += (f'<a class="hz-go hz-lost" href="{_e(card.site)}/gpu" target="_blank" rel="noopener noreferrer">'
+            tail += (f'<a class="hz-go hz-lost" href="{_e(card.site)}/upscaler" target="_blank" rel="noopener noreferrer">'
                      f'Open the newest notebook{ICON_ARROW}</a>')
     elif card.ready:
         tail = (f'<hr class="hz-rule"><a class="hz-go" href="{_e(card.link)}" target="_blank" rel="noopener noreferrer">'
@@ -410,7 +410,7 @@ def render(card: Card) -> str:
         tail = ''
     body = '' if card.stopped else f'<div class="hz-bar">{bar}</div><ol class="hz-steps">{steps}</ol>{tail}'
     return (f'<div class="hz" role="status" aria-live="polite"><style>{CSS}</style>'
-            f'<div class="hz-top">{WORDMARK}<span class="hz-tag">GPU STUDIO</span>{chip}</div>'
+            f'<div class="hz-top">{WORDMARK}<span class="hz-tag">UPSCALER</span>{chip}</div>'
             f'<div class="hz-panel">{head}{body}</div></div>')
 
 
@@ -508,9 +508,20 @@ def _stopped(card: Card, screen) -> None:
     screen.update(card)
 
 
-def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str = '', latest_url: str = LATEST_URL,
+def run_bench(app: Path) -> int:
+    """HAZE_DEV_BENCH=1: runs haze_studio.bench from the checked bundle and prints what it says as it says it."""
+    env = {k: v for k, v in os.environ.items() if k != 'HAZE_STUDIO_TOKEN'}
+    p = subprocess.Popen([sys.executable, '-u', '-m', 'haze_studio.bench'], cwd=str(app), env=env, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:
+        print(line, end='', flush=True)
+    return p.wait()
+
+
+def main(site: str | None = None, bundle_sha256: str = '', bundle_version: str = '', latest_url: str = LATEST_URL,
          screen=None, clock=time.monotonic) -> None:
     screen = screen or Screen()
+    site = site or os.environ.get('HAZE_SITE') or DEFAULT_SITE  # test-only override; the notebook form has no field for it
     card = Card(site if site in ALLOWED_SITES else DEFAULT_SITE, clock)
     try:
         card.site = clean_site(site)
@@ -531,6 +542,10 @@ def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str 
         screen.update(card)
         app = install(latest_url, ROOT, bundle_sha256, bundle_version)
         card.finish(1)
+        if os.environ.get('HAZE_DEV_BENCH') == '1':  # developer entry: the T4 proof replaces the worker (the same checked bundle)
+            screen.update(card)
+            run_bench(app)
+            return
         card.begin(2)
         screen.update(card)
         token = secrets.token_urlsafe(32)
