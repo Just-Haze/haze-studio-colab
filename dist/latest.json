@@ -1,6 +1,6 @@
 {
- "version": "3.0.0",
- "url": "https://raw.githubusercontent.com/Just-Haze/haze-studio-colab/main/dist/haze-upscaler-3.0.0.zip",
- "sha256": "0ef95fe30f55b6372dca0b12d546bedcb5d658cd3d048e401b3818d7e9b9020e",
- "bytes": 67908
+ "version": "3.0.1",
+ "url": "https://raw.githubusercontent.com/Just-Haze/haze-studio-colab/main/dist/haze-upscaler-3.0.1.zip",
+ "sha256": "f6f02fd3b0e26f83bd76b8aa57fbf72d8770eaa1999a13bf7d43e38f8d039fff",
+ "bytes": 70130
 }

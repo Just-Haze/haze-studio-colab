@@ -113,8 +113,16 @@ PROCS: dict = {'worker': None, 'tunnel': None}  # the two child processes, so St
 POLL_S = 5
 
 
+def install_requirements(app: Path) -> None:
+    """The worker's pinned requirements (the same ones for the worker and for the developer bench)."""
+    try:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-r', str(app / 'requirements.txt')], check=True)
+    except (subprocess.CalledProcessError, OSError):
+        raise BootError('Could not install the parts Haze Upscaler needs. Run the cell again.', 'start') from None
+
+
 def start(app: Path, token: str, port: int = PORT) -> subprocess.Popen:
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-r', str(app / 'requirements.txt')], check=True)
+    install_requirements(app)
     log = (app / 'server.log').open('ab')
     # The token goes in the environment, not the command line, so it is not listed by `ps`.
     env = {**os.environ, 'HAZE_STUDIO_TOKEN': token}
@@ -544,6 +552,7 @@ def main(site: str | None = None, bundle_sha256: str = '', bundle_version: str =
         card.finish(1)
         if os.environ.get('HAZE_DEV_BENCH') == '1':  # developer entry: the T4 proof replaces the worker (the same checked bundle)
             screen.update(card)
+            install_requirements(app)
             run_bench(app)
             return
         card.begin(2)
