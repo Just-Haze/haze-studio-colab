@@ -36,7 +36,11 @@ SHA_RE = re.compile(r'^[0-9a-f]{64}$')
 
 
 class BootError(Exception):
-    pass
+    """A failure with a plain message. `kind` picks which card the person sees (see Card.fail)."""
+
+    def __init__(self, message: str, kind: str = 'error'):
+        super().__init__(message)
+        self.kind = kind
 
 
 def _get(url: str, headers: dict | None = None) -> bytes:
@@ -50,7 +54,7 @@ def clean_site(site: str) -> str:
     site = (site or DEFAULT_SITE).strip().rstrip('/')
     if site in ALLOWED_SITES or re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:\d{1,5})?', site):
         return site
-    raise BootError('SITE must be https://tikhaze.com. Put it back and run the cell again.')
+    raise BootError('SITE must be https://tikhaze.com. Put it back and run the cell again.', 'site')
 
 
 def has_gpu() -> bool:
@@ -76,23 +80,23 @@ def install(latest_url: str, root: Path, expected_sha256: str, expected_version:
     """Installs the worker bundle. The notebook carries the bundle's SHA-256 and version, so latest.json (which lives in a
     repo anyone with write access could change) can only say where to download it, never which bundle to trust."""
     if not SHA_RE.fullmatch(expected_sha256 or '') or not VERSION_RE.fullmatch(expected_version or ''):
-        raise BootError('This notebook is out of date. Open the latest one from tikhaze.com/gpu.')
+        raise BootError('This notebook is out of date. Open the latest one from tikhaze.com/gpu.', 'outdated')
     try:
         meta = json.loads(_get(latest_url))
         version, url, sha = meta['version'], meta['url'], meta['sha256']
     except (ValueError, KeyError, TypeError):
-        raise BootError('The Haze Studio download could not be read. Run the cell again.') from None
+        raise BootError('The Haze Studio download could not be read. Run the cell again.', 'damaged') from None
     if not (isinstance(version, str) and VERSION_RE.fullmatch(version) and isinstance(url, str) and url.startswith(RAW_BASE)
             and isinstance(sha, str) and SHA_RE.fullmatch(sha)):
-        raise BootError('The Haze Studio download looks wrong. Run the cell again.')
+        raise BootError('The Haze Studio download looks wrong. Run the cell again.', 'damaged')
     if version != expected_version or sha != expected_sha256:
-        raise BootError('The Haze Studio download is not the one this notebook expects. Get the latest notebook from tikhaze.com/gpu.')
+        raise BootError('The Haze Studio download is not the one this notebook expects. Get the latest notebook from tikhaze.com/gpu.', 'outdated')
     app = Path(root) / version
     if (app / 'haze_studio' / 'server.py').exists():
         return app
     data = _get(url)
     if hashlib.sha256(data).hexdigest() != expected_sha256:
-        raise BootError('The Haze Studio download was damaged. Run the cell again.')
+        raise BootError('The Haze Studio download was damaged. Run the cell again.', 'damaged')
     staging = Path(root) / f'.{version}.part'
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
@@ -121,7 +125,7 @@ def wait_up(token: str, port: int = PORT, seconds: int = 90) -> None:
             return
         except OSError:
             time.sleep(0.5)
-    raise BootError('Haze Studio did not start. Run the cell again.')
+    raise BootError('Haze Studio did not start. Run the cell again.', 'start')
 
 
 def tunnel(port: int = PORT) -> str:
@@ -129,7 +133,7 @@ def tunnel(port: int = PORT) -> str:
     if not binary.exists():
         data = _get(CLOUDFLARED_URL)
         if hashlib.sha256(data).hexdigest() != CLOUDFLARED_SHA256:
-            raise BootError('The tunnel download was damaged. Run the cell again.')
+            raise BootError('The tunnel download was damaged. Run the cell again.', 'damaged')
         binary.write_bytes(data)
         binary.chmod(0o755)
     log = Path('/content/cloudflared.log')
@@ -141,7 +145,7 @@ def tunnel(port: int = PORT) -> str:
         if url:
             return url
         time.sleep(0.5)
-    raise BootError('The private link did not start. Run the cell again.')
+    raise BootError('The private link did not start. Run the cell again.', 'link')
 
 
 def tunnel_url(text: str) -> str | None:
@@ -153,47 +157,281 @@ def connect_link(site: str, tunnel: str, token: str) -> str:
     """{site}/gpu#c={subdomain}~{token}: the fragment is read by the page and wiped, and is never sent to a server."""
     m = re.fullmatch(rf'https://({SUBDOMAIN})\.trycloudflare\.com', tunnel)
     if not m:
-        raise BootError('The private link looked wrong. Run the cell again.')
+        raise BootError('The private link looked wrong. Run the cell again.', 'link')
     return f'{site}/gpu#c={m.group(1)}~{token}'
 
 
-def render(link: str, gpu: str, gb: int) -> str:
-    """The cell's output: four ticked lines, the button and the warning."""
-    tick = '<span style="color:#9dff3a;margin-right:10px">&#10003;</span>'
-    gpu_line = f'GPU found: {html.escape(gpu)}' + (f', {gb} GB' if gb else '')
-    lines = ''.join(f'<div style="padding:3px 0">{tick}{t}</div>' for t in (
-        gpu_line, 'Haze Studio downloaded and checked', 'Models ready', 'Private link open'))
-    return (f'<div style="background:#0a0a0a;color:#f4f4f5;border-radius:12px;padding:20px 22px;font:14px Arial,sans-serif;max-width:520px">'
-            f'<div style="font:800 20px Arial,sans-serif;letter-spacing:.08em;margin-bottom:12px">HAZE GPU STUDIO</div>'
-            f'{lines}'
-            f'<a href="{html.escape(link, quote=True)}" target="_blank" rel="noopener noreferrer" '
-            f'style="display:inline-block;margin:16px 0 12px;padding:13px 26px;background:#f4f4f5;color:#0a0a0a;border-radius:999px;'
-            f'font:800 15px Arial,sans-serif;text-decoration:none">Connect to Haze</a>'
-            f'<div style="color:#a1a1aa;font-size:13px">{KEEP_OPEN}</div></div>')
+# --- the card ------------------------------------------------------------------------------------------------------
+# What the person sees under the cell: one designed card, updated in place as each stage is really reached. It is plain
+# inline HTML and CSS: no script, no image, no font and no address other than Haze's own is ever loaded or called.
+STEPS = ('GPU found', 'Haze Studio downloaded and checked', 'Models ready', 'Private link open')
+WORKING = ('Looking for your GPU', 'Downloading and checking', 'Starting the worker', 'Opening your private link')
+QUIET_LINE = 'Your files go from your browser to this session. Nothing is stored after it ends.'
+# The real Haze wordmark (assets/logo.svg on the site), path data unchanged. Never redrawn.
+WORDMARK = ('<svg class="hz-logo" viewBox="0 0 461 100" role="img" aria-label="Haze" focusable="false"><g fill="currentColor">'
+            '<path d="M0 0H26V50L86 28V0H112V100H86V50L26 72V100H0Z"/>'
+            '<path transform="translate(122 0)" d="M0 100L46 0H78L124 100H95L85.8 80H38.2L29 100ZM48.3 58H75.7L62 28.3Z"/>'
+            '<path transform="translate(251 0)" d="M0 0H104V22L37 78H104V100H0V78L67 22H0Z"/>'
+            '<path transform="translate(369 0)" d="M0 0H92V22H26V39H84V61H26V78H92V100H0Z"/></g></svg>')
+ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.5l3 3 6-6.5"/></svg>'
+ICON_BANG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v5.5M8 11.8v.7"/></svg>'
+ICON_ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"/></svg>'
+
+# kind -> (title, what happened, what to do). The first line of "what to do" is a numbered list when it has several.
+ERRORS = {
+    'no_gpu': ('No GPU on this session', 'Colab is running on a plain processor, so there is nothing to speed up.',
+               ['Open Runtime, then Change runtime type.', 'Pick T4 GPU and press Save.', 'Press play on this cell again.']),
+    'damaged': ('The download was damaged', 'Nothing was installed. Haze Studio only runs files it has checked.',
+                ['Run the cell again.', 'If it keeps happening, check your connection.']),
+    'outdated': ('This notebook is out of date', 'A newer Haze Studio is out and this copy does not match it.',
+                 ['Open the newest notebook from the Haze page and press play there.']),
+    'link': ('The private link could not open', 'Your GPU is fine. Only the link to it did not start.',
+             ['Run the cell again.']),
+    'start': ('Haze Studio did not start', 'The worker did not answer in time.', ['Run the cell again.']),
+    'site': ('The Advanced field was changed', 'The Connect button only opens Haze.',
+             ['Put SITE back to https://tikhaze.com.', 'Press play again.']),
+}
+DEFAULT_ERROR = ('Something went wrong', '', ['Run the cell again.'])
 
 
-def show(link: str, gpu: str, gb: int) -> None:
+def fmt_s(seconds: float) -> str:
+    seconds = max(0.0, seconds)
+    if seconds < 10:
+        return f'{seconds:.1f} s'
+    seconds = round(seconds)
+    if seconds < 60:
+        return f'{seconds} s'
+    m, s = divmod(seconds, 60)
+    return f'{m} min {s} s' if s else f'{m} min'
+
+
+class Card:
+    """The state behind the card: four steps (pending, active, done, failed), the GPU, the link and any error."""
+
+    def __init__(self, site: str = DEFAULT_SITE, clock=time.monotonic):
+        self.site, self.clock = site, clock
+        self.state = ['pending'] * 4
+        self.started: list[float | None] = [None] * 4
+        self.took: list[float | None] = [None] * 4
+        self.t0 = clock()
+        self.t_end: float | None = None
+        self.gpu: tuple[str, int] | None = None
+        self.link: str | None = None
+        self.error: tuple[str, str] | None = None
+
+    def begin(self, i: int) -> None:
+        self.state[i], self.started[i] = 'active', self.clock()
+
+    def finish(self, i: int) -> None:
+        self.state[i] = 'done'
+        self.took[i] = self.clock() - (self.started[i] if self.started[i] is not None else self.clock())
+        if all(s == 'done' for s in self.state):
+            self.t_end = self.clock()
+
+    def fail(self, kind: str, message: str) -> None:
+        self.state = ['failed' if s == 'active' else s for s in self.state]
+        self.error = (kind, message)
+        self.t_end = self.clock()
+
+    @property
+    def ready(self) -> bool:
+        return self.link is not None and self.error is None and all(s == 'done' for s in self.state)
+
+    def elapsed(self) -> float:
+        return (self.t_end if self.t_end is not None else self.clock()) - self.t0
+
+    def text(self) -> list[str]:
+        """The same story as plain lines, for a terminal (no notebook)."""
+        lines = []
+        for i, s in enumerate(self.state):
+            if s == 'done':
+                lines.append(f'{STEPS[i]}' + (f': {self.gpu[0]}, {self.gpu[1]} GB' if i == 0 and self.gpu and self.gpu[1] else ''))
+        if self.error:
+            lines.append(self.error[1])
+        if self.ready:
+            lines += [f'Connect to Haze: {self.link}', KEEP_OPEN]
+        return lines
+
+
+CSS = '''
+.hz { box-sizing: border-box; width: 100%; max-width: 640px; margin: 4px 0; padding: 12px; background: #0a0a0a; color: #f4f4f5;
+  border: 1px solid rgba(255,255,255,.08); border-radius: 20px; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.hz *, .hz *::before, .hz *::after { box-sizing: border-box; }
+.hz p, .hz h2, .hz ol { margin: 0; padding: 0; }
+.hz-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 6px 14px; }
+.hz-logo { display: block; height: 18px; width: auto; color: #f6f6f8; }
+.hz-tag { font-size: 12px; font-weight: 800; letter-spacing: .16em; color: #b9b9c0; }
+.hz-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px; font-size: 13px; font-weight: 700; color: #f4f4f5; white-space: nowrap; }
+.hz-chip i { width: 7px; height: 7px; border-radius: 50%; background: #9dff3a; }
+.hz-panel { padding: 20px; background: #121214; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; }
+.hz-title { font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -.015em; color: #f4f4f5; }
+.hz-sub { margin-top: 6px; font-size: 14px; color: #b9b9c0; }
+.hz-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 16px 0 6px; }
+.hz-bar span { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); }
+.hz-bar span[data-state="done"] { background: #9dff3a; }
+.hz-bar span[data-state="active"] { background: rgba(157,255,58,.45); animation: hz-fade 1.6s ease-in-out infinite; }
+.hz-bar span[data-state="failed"] { background: #ffb547; }
+.hz-steps { list-style: none; }
+.hz-step { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.hz-step:last-child { border-bottom: 0; }
+.hz-mark { position: relative; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #3b3b42; display: grid; place-items: center; }
+.hz-mark svg { width: 14px; height: 14px; fill: none; stroke: #0a0a0a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.hz-step[data-state="done"] .hz-mark { background: #9dff3a; border-color: #9dff3a; }
+.hz-step[data-state="active"] .hz-mark { border-color: #9dff3a; animation: hz-pulse 1.6s ease-out infinite; }
+.hz-step[data-state="active"] .hz-mark::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9dff3a; }
+.hz-step[data-state="failed"] .hz-mark { background: #ffb547; border-color: #ffb547; }
+.hz-label { flex: 1 1 0; min-width: 0; font-weight: 700; color: #f4f4f5; }
+.hz-step[data-state="pending"] .hz-label { color: #8e8e97; font-weight: 600; }
+.hz-detail { flex: none; font-size: 13px; color: #b9b9c0; font-variant-numeric: tabular-nums; }
+.hz-step[data-state="pending"] .hz-detail { display: none; }
+.hz-rule { height: 1px; margin: 6px 0 18px; background: rgba(255,255,255,.08); border: 0; }
+.hz-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 24px; border-radius: 999px;
+  background: #f4f4f5; color: #0a0a0a; font-size: 17px; font-weight: 800; text-decoration: none; transition: background .15s ease; }
+.hz a.hz-go, .hz a.hz-go:visited, .hz a.hz-go:hover { color: #0a0a0a !important; text-decoration: none; }
+.hz-go:hover { background: #ffffff; }
+.hz-go:focus-visible { outline: 2px solid #9dff3a; outline-offset: 3px; }
+.hz-go svg { width: 18px; height: 18px; fill: none; stroke: #0a0a0a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hz-keep { margin-top: 14px; font-size: 14px; font-weight: 600; color: #f4f4f5; }
+.hz-quiet { margin-top: 4px; font-size: 13px; color: #8e8e97; }
+.hz-todo { margin-top: 14px; padding-left: 20px; font-size: 14px; color: #f4f4f5; }
+.hz-todo li { margin: 3px 0; padding-left: 2px; }
+.hz-todo li::marker { color: #8e8e97; font-weight: 700; }
+.hz-why { margin-top: 6px; font-size: 14px; color: #b9b9c0; }
+.hz-lost { margin-top: 14px; }
+@keyframes hz-pulse { 0% { box-shadow: 0 0 0 0 rgba(157,255,58,.4); } 70%, 100% { box-shadow: 0 0 0 7px rgba(157,255,58,0); } }
+@keyframes hz-fade { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@media (max-width: 440px) {
+  .hz { padding: 8px; border-radius: 16px; }
+  .hz-panel { padding: 16px; border-radius: 8px; }
+  .hz-title { font-size: 22px; }
+  .hz-chip { margin-left: 0; }
+  .hz-detail { flex-basis: 100%; padding-left: 34px; }
+  .hz-go { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hz *, .hz *::before, .hz *::after { animation: none; transition: none; }
+}
+'''
+
+
+def _e(value) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _step(i: int, card: Card) -> str:
+    state = card.state[i]
+    mark = {'done': ICON_CHECK, 'failed': ICON_BANG}.get(state, '')
+    if state == 'done':
+        detail = fmt_s(card.took[i] or 0)
+        if i == 0 and card.gpu:
+            detail = f'{_e(card.gpu[0])}{", " + str(card.gpu[1]) + " GB" if card.gpu[1] else ""} &middot; {detail}'
+    elif state == 'active':
+        detail = WORKING[i]
+    else:
+        detail = ''
+    return (f'<li class="hz-step" data-state="{state}"><span class="hz-mark">{mark}</span>'
+            f'<span class="hz-label">{_e(STEPS[i])}</span><span class="hz-detail">{detail}</span></li>')
+
+
+def render(card: Card) -> str:
+    """The whole card as one HTML string. Everything that varies is escaped."""
+    chip = ''
+    if card.gpu:
+        name, gb = card.gpu
+        chip = f'<span class="hz-chip"><i></i>{_e(name)}{", " + str(int(gb)) + " GB" if gb else ""}</span>'
+    if card.error:
+        title, why, todo = ERRORS.get(card.error[0], DEFAULT_ERROR)
+        if card.error[0] not in ERRORS:
+            why = card.error[1]
+        head = f'<h2 class="hz-title">{_e(title)}</h2><p class="hz-sub">{_e(why)}</p>'
+    elif card.ready:
+        head = f'<h2 class="hz-title">Your GPU is ready</h2><p class="hz-sub">Ready in {fmt_s(card.elapsed())}.</p>'
+    else:
+        head = '<h2 class="hz-title">Getting your GPU ready</h2><p class="hz-sub">About a minute. Keep this tab open.</p>'
+    bar = ''.join(f'<span data-state="{s}"></span>' for s in card.state)
+    steps = ''.join(_step(i, card) for i in range(4))
+    if card.error:
+        _, _, todo = ERRORS.get(card.error[0], DEFAULT_ERROR)
+        items = ''.join(f'<li>{_e(t)}</li>' for t in todo)
+        tail = f'<hr class="hz-rule"><ol class="hz-todo">{items}</ol>'
+        if card.error[0] == 'outdated':
+            tail += (f'<a class="hz-go hz-lost" href="{_e(card.site)}/gpu" target="_blank" rel="noopener noreferrer">'
+                     f'Open the newest notebook{ICON_ARROW}</a>')
+    elif card.ready:
+        tail = (f'<hr class="hz-rule"><a class="hz-go" href="{_e(card.link)}" target="_blank" rel="noopener noreferrer">'
+                f'Connect to Haze{ICON_ARROW}</a><p class="hz-keep">{_e(KEEP_OPEN)}</p><p class="hz-quiet">{_e(QUIET_LINE)}</p>')
+    else:
+        tail = ''
+    return (f'<div class="hz" role="status" aria-live="polite"><style>{CSS}</style>'
+            f'<div class="hz-top">{WORDMARK}<span class="hz-tag">GPU STUDIO</span>{chip}</div>'
+            f'<div class="hz-panel">{head}<div class="hz-bar">{bar}</div><ol class="hz-steps">{steps}</ol>{tail}</div></div>')
+
+
+def in_notebook() -> bool:
     try:
-        from IPython.display import HTML, display
-        display(HTML(render(link, gpu, gb)))
+        from IPython import get_ipython
+        return get_ipython() is not None
     except ImportError:
-        print('Connect to Haze:', link)
-        print(KEEP_OPEN)
+        return False
 
 
-def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str = '', latest_url: str = LATEST_URL) -> None:
+class Screen:
+    """Shows the card once, then rewrites that same output as the card changes (a display handle)."""
+
+    def __init__(self):
+        self.handle = None
+        self._printed = 0
+
+    def update(self, card: Card) -> None:
+        if not in_notebook():
+            lines = card.text()
+            for line in lines[self._printed:]:
+                print(line)
+            self._printed = len(lines)
+            return
+        from IPython.display import HTML, display
+        if self.handle is None:
+            self.handle = display(HTML(render(card)), display_id=True)
+        else:
+            self.handle.update(HTML(render(card)))
+
+
+def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str = '', latest_url: str = LATEST_URL,
+         screen=None, clock=time.monotonic) -> None:
+    screen = screen or Screen()
+    card = Card(site if site in ALLOWED_SITES else DEFAULT_SITE, clock)
+    try:
+        card.site = clean_site(site)
+    except BootError as e:
+        card.fail(e.kind, str(e))
+        screen.update(card)
+        return
+    card.begin(0)
+    screen.update(card)
     if not has_gpu():
-        print(NO_GPU)  # no tunnel, no download: nothing starts on a CPU session
+        card.fail('no_gpu', NO_GPU)  # no download, no server, no tunnel: nothing starts on a CPU session
+        screen.update(card)
         return
     try:
-        site = clean_site(site)
-        print('Getting Haze Studio ready…')
+        card.gpu = gpu_info()
+        card.finish(0)
+        card.begin(1)
+        screen.update(card)
         app = install(latest_url, ROOT, bundle_sha256, bundle_version)
+        card.finish(1)
+        card.begin(2)
+        screen.update(card)
         token = secrets.token_urlsafe(32)
         start(app, token)
         wait_up(token)
-        link = connect_link(site, tunnel(), token)
-        name, gb = gpu_info()
-        show(link, name, gb)
+        card.finish(2)
+        card.begin(3)
+        screen.update(card)
+        card.link = connect_link(card.site, tunnel(), token)
+        card.finish(3)
+        screen.update(card)
     except BootError as e:
-        print(e)
+        card.link = None
+        card.fail(e.kind, str(e))
+        screen.update(card)
