@@ -8,6 +8,7 @@ Every model below is used unchanged and downloaded from the publisher's own rele
 | `esrgan-general-x4v3` | Real-ESRGAN general x4v3 | github.com/xinntao/Real-ESRGAN v0.2.5.0 | BSD-3-Clause |
 | `esrgan-general-wdn-x4v3` | Real-ESRGAN general x4v3 (with denoise) | github.com/xinntao/Real-ESRGAN v0.2.5.0 | BSD-3-Clause |
 | `esrgan-anime` | Real-ESRGAN anime video v3 (realesr-animevideov3) | github.com/xinntao/Real-ESRGAN v0.2.5.0 | BSD-3-Clause |
+| `esrgan-anime-x2` | Real-ESRGAN anime video x2 (RealESRGANv2-animevideo-xsx2, native x2 compact) | github.com/xinntao/Real-ESRGAN v0.2.3.0 | BSD-3-Clause |
 | `esrgan-x2plus` | Real-ESRGAN x2plus, Copyright (c) 2021 Xintao Wang | github.com/xinntao/Real-ESRGAN v0.2.1 | BSD-3-Clause |
 | `fbcnn-color` | FBCNN (colour), Jiaxi Jiang, Kai Zhang, Radu Timofte | github.com/jiaxi-jiang/FBCNN v1.0 | Apache-2.0 |
 | `nafnet-reds` | NAFNet-REDS-width64, Copyright (c) 2022 megvii-model (BasicSR parts Copyright 2018-2020 BasicSR Authors, Apache-2.0); trained on REDS (CC BY 4.0) | github.com/megvii-research/NAFNet (weights from the authors' Google Drive link) | MIT |
