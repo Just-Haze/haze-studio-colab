@@ -109,13 +109,18 @@ def install(latest_url: str, root: Path, expected_sha256: str, expected_version:
     return app
 
 
+PROCS: dict = {'worker': None, 'tunnel': None}  # the two child processes, so Stop can end both
+POLL_S = 5
+
+
 def start(app: Path, token: str, port: int = PORT) -> subprocess.Popen:
     subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-r', str(app / 'requirements.txt')], check=True)
     log = (app / 'server.log').open('ab')
     # The token goes in the environment, not the command line, so it is not listed by `ps`.
     env = {**os.environ, 'HAZE_STUDIO_TOKEN': token}
-    return subprocess.Popen([sys.executable, '-m', 'haze_studio.main', '--port', str(port), '--work', str(WORK)],
-                            cwd=str(app), stdout=log, stderr=log, env=env)
+    PROCS['worker'] = subprocess.Popen([sys.executable, '-m', 'haze_studio.main', '--port', str(port), '--work', str(WORK)],
+                                       cwd=str(app), stdout=log, stderr=log, env=env)
+    return PROCS['worker']
 
 
 def wait_up(token: str, port: int = PORT, seconds: int = 90) -> None:
@@ -138,7 +143,7 @@ def tunnel(port: int = PORT) -> str:
         binary.chmod(0o755)
     log = Path('/content/cloudflared.log')
     # Logs go to a file, never a pipe nobody reads (a full pipe stalls cloudflared).
-    subprocess.Popen([str(binary), 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'],
+    PROCS['tunnel'] = subprocess.Popen([str(binary), 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'],
                      stdout=log.open('wb'), stderr=subprocess.STDOUT)
     for _ in range(120):
         url = tunnel_url(log.read_text(errors='replace')) if log.exists() else None
@@ -187,6 +192,8 @@ ERRORS = {
                  ['Open the newest notebook from the Haze page and press play there.']),
     'link': ('The private link could not open', 'Your GPU is fine. Only the link to it did not start.',
              ['Run the cell again.']),
+    'link_lost': ('The private link stopped', 'Your GPU session is fine, but the link to it closed.', ['Run the cell again.']),
+    'worker_lost': ('Haze Studio stopped', 'The worker on this GPU ended, so files from this session are gone.', ['Run the cell again.']),
     'start': ('Haze Studio did not start', 'The worker did not answer in time.', ['Run the cell again.']),
     'site': ('The Advanced field was changed', 'The Connect button only opens Haze.',
              ['Put SITE back to https://tikhaze.com.', 'Press play again.']),
@@ -218,6 +225,8 @@ class Card:
         self.gpu: tuple[str, int] | None = None
         self.link: str | None = None
         self.error: tuple[str, str] | None = None
+        self.live: dict | None = None  # what the worker says once ready: connected, job counts, GPU memory
+        self.stopped = False
 
     def begin(self, i: int) -> None:
         self.state[i], self.started[i] = 'active', self.clock()
@@ -235,7 +244,7 @@ class Card:
 
     @property
     def ready(self) -> bool:
-        return self.link is not None and self.error is None and all(s == 'done' for s in self.state)
+        return self.link is not None and self.error is None and not self.stopped and all(s == 'done' for s in self.state)
 
     def elapsed(self) -> float:
         return (self.t_end if self.t_end is not None else self.clock()) - self.t0
@@ -248,6 +257,8 @@ class Card:
                 lines.append(f'{STEPS[i]}' + (f': {self.gpu[0]}, {self.gpu[1]} GB' if i == 0 and self.gpu and self.gpu[1] else ''))
         if self.error:
             lines.append(self.error[1])
+        if self.stopped:
+            lines.append('Stopped. Press play to start again.')
         if self.ready:
             lines += [f'Connect to Haze: {self.link}', KEEP_OPEN]
         return lines
@@ -285,6 +296,11 @@ CSS = '''
 .hz-step[data-state="pending"] .hz-label { color: #8e8e97; font-weight: 600; }
 .hz-detail { flex: none; font-size: 13px; color: #b9b9c0; font-variant-numeric: tabular-nums; }
 .hz-step[data-state="pending"] .hz-detail { display: none; }
+.hz-live { margin-top: 14px; }
+.hz-liverow { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #f4f4f5; }
+.hz-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3b3b42; }
+.hz-dot[data-on="1"] { background: #9dff3a; animation: hz-pulse 1.6s ease-out infinite; }
+.hz-stats { margin-top: 2px; padding-left: 16px; font-size: 13px; color: #b9b9c0; font-variant-numeric: tabular-nums; }
 .hz-rule { height: 1px; margin: 6px 0 18px; background: rgba(255,255,255,.08); border: 0; }
 .hz-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 24px; border-radius: 999px;
   background: #f4f4f5; color: #0a0a0a; font-size: 17px; font-weight: 800; text-decoration: none; transition: background .15s ease; }
@@ -294,7 +310,7 @@ CSS = '''
 .hz-go svg { width: 18px; height: 18px; fill: none; stroke: #0a0a0a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hz-keep { margin-top: 14px; font-size: 14px; font-weight: 600; color: #f4f4f5; }
 .hz-quiet { margin-top: 4px; font-size: 13px; color: #8e8e97; }
-.hz-todo { margin-top: 14px; padding-left: 20px; font-size: 14px; color: #f4f4f5; }
+.hz-todo { margin-top: 14px; padding-left: 0; list-style-position: inside; font-size: 14px; color: #f4f4f5; }
 .hz-todo li { margin: 3px 0; padding-left: 2px; }
 .hz-todo li::marker { color: #8e8e97; font-weight: 700; }
 .hz-why { margin-top: 6px; font-size: 14px; color: #b9b9c0; }
@@ -334,13 +350,40 @@ def _step(i: int, card: Card) -> str:
             f'<span class="hz-label">{_e(STEPS[i])}</span><span class="hz-detail">{detail}</span></li>')
 
 
+def _num(value) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def fmt_mem(used_mb, total_mb):
+    """(used GB with one decimal, total GB), or None when the GPU's memory is not known."""
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (used_mb, total_mb)) or total_mb <= 0 or used_mb < 0:
+        return None
+    return round(used_mb / 1024, 1), round(total_mb / 1024)
+
+
+def _live(card: Card) -> str:
+    """One quiet status row. The same elements on every tick, so rewriting it never moves anything."""
+    live = card.live or {}
+    on = live.get('connected') is True
+    mem = live.get('mem')
+    mem_text = ''
+    if isinstance(mem, (tuple, list)) and len(mem) == 2 and all(isinstance(v, (int, float)) for v in mem):
+        mem_text = f' &middot; GPU memory {_e(f"{mem[0]:g}")} of {_e(f"{mem[1]:g}")} GB'
+    counts = f'{_num(live.get("running"))} running, {_num(live.get("queued"))} waiting, {_num(live.get("done"))} done'
+    return (f'<div class="hz-live"><p class="hz-liverow"><i class="hz-dot"{" data-on=" + chr(34) + "1" + chr(34) if on else ""}></i>'
+            f'<span>{"Connected to Haze" if on else "Waiting for Haze to connect"}</span></p>'
+            f'<p class="hz-stats">{counts}{mem_text}</p></div>')
+
+
 def render(card: Card) -> str:
     """The whole card as one HTML string. Everything that varies is escaped."""
     chip = ''
-    if card.gpu:
+    if card.gpu and not card.stopped:
         name, gb = card.gpu
         chip = f'<span class="hz-chip"><i></i>{_e(name)}{", " + str(int(gb)) + " GB" if gb else ""}</span>'
-    if card.error:
+    if card.stopped:
+        head = '<h2 class="hz-title">Stopped</h2><p class="hz-sub">Press play to start again.</p>'
+    elif card.error:
         title, why, todo = ERRORS.get(card.error[0], DEFAULT_ERROR)
         if card.error[0] not in ERRORS:
             why = card.error[1]
@@ -351,7 +394,9 @@ def render(card: Card) -> str:
         head = '<h2 class="hz-title">Getting your GPU ready</h2><p class="hz-sub">About a minute. Keep this tab open.</p>'
     bar = ''.join(f'<span data-state="{s}"></span>' for s in card.state)
     steps = ''.join(_step(i, card) for i in range(4))
-    if card.error:
+    if card.stopped:
+        tail = ''
+    elif card.error:
         _, _, todo = ERRORS.get(card.error[0], DEFAULT_ERROR)
         items = ''.join(f'<li>{_e(t)}</li>' for t in todo)
         tail = f'<hr class="hz-rule"><ol class="hz-todo">{items}</ol>'
@@ -360,12 +405,13 @@ def render(card: Card) -> str:
                      f'Open the newest notebook{ICON_ARROW}</a>')
     elif card.ready:
         tail = (f'<hr class="hz-rule"><a class="hz-go" href="{_e(card.link)}" target="_blank" rel="noopener noreferrer">'
-                f'Connect to Haze{ICON_ARROW}</a><p class="hz-keep">{_e(KEEP_OPEN)}</p><p class="hz-quiet">{_e(QUIET_LINE)}</p>')
+                f'Connect to Haze{ICON_ARROW}</a>{_live(card)}<p class="hz-keep">{_e(KEEP_OPEN)}</p><p class="hz-quiet">{_e(QUIET_LINE)}</p>')
     else:
         tail = ''
+    body = '' if card.stopped else f'<div class="hz-bar">{bar}</div><ol class="hz-steps">{steps}</ol>{tail}'
     return (f'<div class="hz" role="status" aria-live="polite"><style>{CSS}</style>'
             f'<div class="hz-top">{WORDMARK}<span class="hz-tag">GPU STUDIO</span>{chip}</div>'
-            f'<div class="hz-panel">{head}<div class="hz-bar">{bar}</div><ol class="hz-steps">{steps}</ol>{tail}</div></div>')
+            f'<div class="hz-panel">{head}{body}</div></div>')
 
 
 def in_notebook() -> bool:
@@ -397,6 +443,71 @@ class Screen:
             self.handle.update(HTML(render(card)))
 
 
+def local_status(token: str, port: int = PORT) -> dict | None:
+    """The worker's own status, read on this machine (127.0.0.1), never through the tunnel. None when it cannot be read."""
+    try:
+        data = json.loads(_get(f'http://127.0.0.1:{port}/api/status', {'Authorization': f'Bearer {token}'}))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get('jobs'), dict) else None
+
+
+def _live_from(status: dict) -> dict:
+    gpu = status.get('gpu') if isinstance(status.get('gpu'), dict) else {}
+    jobs = status['jobs']
+    return {'connected': status.get('connected') is True, 'running': _num(jobs.get('running')), 'queued': _num(jobs.get('queued')),
+            'done': _num(jobs.get('done')), 'mem': fmt_mem(gpu.get('memUsedMb'), gpu.get('memTotalMb'))}
+
+
+def stop_all() -> None:
+    """Ends the worker and the tunnel. Never raises: it runs when the person presses Stop."""
+    for key in ('tunnel', 'worker'):
+        proc = PROCS.get(key)
+        if proc is None:
+            continue
+        try:
+            proc.terminate()
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        except Exception:
+            pass
+
+
+def watch(card: Card, screen, token: str, port: int = PORT) -> None:
+    """Keeps the cell alive after Ready: every few seconds it rewrites the same card with what the worker says. If the
+    tunnel or the worker dies it shows that card; if the cell is interrupted it stops both and shows Stopped."""
+    try:
+        while True:
+            for key, kind in (('tunnel', 'link_lost'), ('worker', 'worker_lost')):
+                proc = PROCS.get(key)
+                if proc is not None and proc.poll() is not None:
+                    if kind == 'link_lost':
+                        card.state[3] = 'failed'
+                        card.link = None
+                    else:
+                        card.state[2] = 'failed'  # the worker is the step that stopped
+                    card.fail(kind, ERRORS[kind][1])
+                    stop_all()
+                    screen.update(card)
+                    return
+            status = local_status(token, port)
+            if status is not None:
+                card.live = _live_from(status)
+            elif card.live is None:
+                card.live = {'connected': False, 'running': 0, 'queued': 0, 'done': 0, 'mem': None}
+            screen.update(card)
+            time.sleep(POLL_S)
+    except KeyboardInterrupt:
+        _stopped(card, screen)
+
+
+def _stopped(card: Card, screen) -> None:
+    stop_all()
+    card.stopped, card.link, card.live = True, None, None
+    screen.update(card)
+
+
 def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str = '', latest_url: str = LATEST_URL,
          screen=None, clock=time.monotonic) -> None:
     screen = screen or Screen()
@@ -407,13 +518,13 @@ def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str 
         card.fail(e.kind, str(e))
         screen.update(card)
         return
-    card.begin(0)
-    screen.update(card)
-    if not has_gpu():
-        card.fail('no_gpu', NO_GPU)  # no download, no server, no tunnel: nothing starts on a CPU session
-        screen.update(card)
-        return
     try:
+        card.begin(0)
+        screen.update(card)
+        if not has_gpu():
+            card.fail('no_gpu', NO_GPU)  # no download, no server, no tunnel: nothing starts on a CPU session
+            screen.update(card)
+            return
         card.gpu = gpu_info()
         card.finish(0)
         card.begin(1)
@@ -431,7 +542,11 @@ def main(site: str = DEFAULT_SITE, bundle_sha256: str = '', bundle_version: str 
         card.link = connect_link(card.site, tunnel(), token)
         card.finish(3)
         screen.update(card)
+        watch(card, screen, token)
     except BootError as e:
         card.link = None
         card.fail(e.kind, str(e))
+        stop_all()
         screen.update(card)
+    except KeyboardInterrupt:
+        _stopped(card, screen)
