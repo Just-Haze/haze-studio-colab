@@ -1,0 +1,2 @@
+onnx==1.23.2
+onnxscript==0.7.2

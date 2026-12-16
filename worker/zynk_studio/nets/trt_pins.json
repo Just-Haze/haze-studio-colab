@@ -1,0 +1,66 @@
+{
+ "tensorrt": "11.5.0.63",
+ "note": "NVIDIA TensorRT 11.5.0.63, one pinned family per CUDA major of the runtime (pip names tensorrt-cuNN-libs and tensorrt-cuNN-bindings). Bindings hashes are the files on PyPI; libs hashes are the files on pypi.nvidia.com (trust on first use). Linux x86_64 only.",
+ "families": {
+  "12": {
+   "pip": "tensorrt_cu12",
+   "libs": {
+    "url": "https://pypi.nvidia.com/tensorrt-cu12-libs/tensorrt_cu12_libs-11.5.0.63-py3-none-manylinux_2_28_x86_64.whl",
+    "sha256": "58eff23337662b3e9a7d7c38fd000d6b1eafc35eef42f5ae4086b25e9f9195c5",
+    "bytes": 4389186412
+   },
+   "bindings": {
+    "cp310": {
+     "url": "https://files.pythonhosted.org/packages/2e/73/f5448e6837f49da21493803b7a4f8d169ce32ad2fdcf915ac893c125b304/tensorrt_cu12_bindings-11.5.0.63-cp310-none-manylinux_2_28_x86_64.whl",
+     "sha256": "6c3799099b3f2c9226aa2ccc1fd1c144e57106cea9e21d0ae343fccd2b6f1460",
+     "bytes": 1262999
+    },
+    "cp311": {
+     "url": "https://files.pythonhosted.org/packages/91/cd/907a6ecb96be1a646bd9f9ecf80f16bc25125ba63a8f1adfe549fc31f496/tensorrt_cu12_bindings-11.5.0.63-cp311-none-manylinux_2_28_x86_64.whl",
+     "sha256": "ab4590d54692446729b624f74c65dfdc5f139a6a49f705be8ac7b7edef1adfb3",
+     "bytes": 1265465
+    },
+    "cp312": {
+     "url": "https://files.pythonhosted.org/packages/55/14/e7ea965e686fd3ac020bd1f2402fa6fa1ad8e8e64fe9d8d25bbfe8edbfb3/tensorrt_cu12_bindings-11.5.0.63-cp312-none-manylinux_2_28_x86_64.whl",
+     "sha256": "91b3e63b2f0deff4092290fad3670c98a9811d9a92a28c6555167bc99495c748",
+     "bytes": 1259560
+    },
+    "cp313": {
+     "url": "https://files.pythonhosted.org/packages/c7/24/3fd73b8b7e96f8fa9e1b593824cabc43b81a9437799d2ae54f192e60e338/tensorrt_cu12_bindings-11.5.0.63-cp313-none-manylinux_2_28_x86_64.whl",
+     "sha256": "cc66f7457d9632114fbab64be77c332ff8ada9c0e1197fd21fa6da8a4bdbaf70",
+     "bytes": 1260314
+    }
+   }
+  },
+  "13": {
+   "pip": "tensorrt_cu13",
+   "libs": {
+    "url": "https://pypi.nvidia.com/tensorrt-cu13-libs/tensorrt_cu13_libs-11.5.0.63-py3-none-manylinux_2_28_x86_64.whl",
+    "sha256": "56f4b6764cf86ed22202234b7a89d22a6b817493ab76f0c9d1a8d55d8497efdc",
+    "bytes": 3836415489
+   },
+   "bindings": {
+    "cp310": {
+     "url": "https://files.pythonhosted.org/packages/91/28/9b503ded157c4d15f8baf590a72d570fe9ba8584d5d146821b2eae104b03/tensorrt_cu13_bindings-11.5.0.63-cp310-none-manylinux_2_28_x86_64.whl",
+     "sha256": "8eb7921080c2db425986411b70b39b97fcd1cb363fca6521f794fcffcafae078",
+     "bytes": 1262999
+    },
+    "cp311": {
+     "url": "https://files.pythonhosted.org/packages/4d/ee/077dfff5cf8349427fd82617b34b2f3fd0db57e98c20d2df094389bad68f/tensorrt_cu13_bindings-11.5.0.63-cp311-none-manylinux_2_28_x86_64.whl",
+     "sha256": "f2300990ad4036926b52510afe3d38d9a6b8a16c865c10afb6d380e14674add3",
+     "bytes": 1265464
+    },
+    "cp312": {
+     "url": "https://files.pythonhosted.org/packages/33/f3/9fa6861701114a7d4cdbbeb40515966928a8203063cdf7f3cc131292363d/tensorrt_cu13_bindings-11.5.0.63-cp312-none-manylinux_2_28_x86_64.whl",
+     "sha256": "fb210dd6fd291c57c449f18a4ae5fffd1ccd6598bd2ccc420e51d253fbb9d16a",
+     "bytes": 1259559
+    },
+    "cp313": {
+     "url": "https://files.pythonhosted.org/packages/3e/bc/821caafcc43f45d2e7a4778335dea2a3f88de4e522acd693538871b43228/tensorrt_cu13_bindings-11.5.0.63-cp313-none-manylinux_2_28_x86_64.whl",
+     "sha256": "30a6be939e66418e3ad494f76eb07a4e91e52d4e553b988d650d67e2e8d78c22",
+     "bytes": 1260315
+    }
+   }
+  }
+ }
+}

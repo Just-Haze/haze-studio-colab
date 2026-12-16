@@ -1,5 +1,11 @@
-## Preserve the Upscaler model library (owner decision, 2026-12-15)
+# CLAUDE.md — Just-Haze/haze-studio-colab (ZYNK Colab)
 
-The owner holds the licence for the exact supplied model variants and, later the same day, chose encrypted private delivery over the public GitHub release. Keep the website picker, its custom icons, and automatic on-demand delivery: HZM1-encrypted files in the private R2 bucket `haze-upscaler-models`, opened in the worker's memory with keys haze-bot gives signed-in members (`POST /studio/model-access`). Never publish the plain files again, and never commit or print the master key. Preserve all 22 pinned files and nine choices (Proteus 3/4, Iris 3, Gaia 5, Nyx 3, Artemis HQ/LQ, Chronos 2, IFI 1). Never require users to import weights on fresh runtimes. Keep Standard and Anime Max available.
+Read `AGENTS.md` in this repository first; it is the authoritative guide for this repo.
 
-Do not remove, substitute or rename these models, or delete the encrypted files or the GitHub release, without explicit owner approval. Older handoffs proposing removal or manual import are superseded. Before changing the worker or Settings, check current origin/main in the hazemethod source repository, `colab/haze_studio/nets/session_models.json`, `nets/temporal.py`, `nets/protected.py` and `src/features/studio/gpu/EnhanceControls.tsx`. Test a fresh cache, hash verification and picker selection. A stale checkout may lack the feature.
+Short version:
+- This repo hosts the sealed **ZYNK Upscaler** Colab notebook and worker mirror for https://zynk4k.vercel.app.
+- Canonical sources: workbench `sites/zynk/` (`colab/`, `worker/`). Sync changes there → here.
+- Worker 1.11.0, ChaCha20-Poly1305 `Z2` sealed bundles, pinned ONNX Runtime wheel, Serveo + Pinggy + Cloudflare tunnels.
+- Never commit `.env.local`, `ZYNK_CODE_KEY`, unsealed zips, models or wheel parts (served from the Vercel site).
+- `legacy/haze/` is frozen old Haze 3.x history — do not edit.
+- Rebuild: `python worker/pack.py`, `python colab/build_notebook.py`, `python colab/build_notebook_final.py`.

@@ -1,0 +1,142 @@
+{
+  "esrgan-anime": {
+    "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d",
+    "bytes": 2504012,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
+    "file": "esrgan-anime.v1.pth"
+  },
+  "esrgan-anime-6b": {
+    "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da",
+    "bytes": 17938799,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+    "file": "esrgan-anime-6b.v1.pth"
+  },
+  "esrgan-anime-x2": {
+    "sha256": "27985aa2198711ecd72f9bb274ec7b164e018fc9ce2933daaa7c7ab36a2bd3fe",
+    "bytes": 2419014,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.3.0/RealESRGANv2-animevideo-xsx2.pth",
+    "file": "esrgan-anime-x2.v1.pth"
+  },
+  "esrgan-general-wdn-x4v3": {
+    "sha256": "1641f8c4464b9f097c9fdda5589273713f67cf59f3d909e0bd688f0cee269dca",
+    "bytes": 4885111,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-wdn-x4v3.pth",
+    "file": "esrgan-general-wdn-x4v3.v1.pth"
+  },
+  "esrgan-general-x4v3": {
+    "sha256": "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292",
+    "bytes": 4885111,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+    "file": "esrgan-general-x4v3.v1.pth"
+  },
+  "esrgan-x2plus": {
+    "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+    "bytes": 67061725,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+    "file": "esrgan-x2plus.v1.pth"
+  },
+  "esrgan-x4plus": {
+    "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+    "bytes": 67040989,
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+    "file": "esrgan-x4plus.v1.pth"
+  },
+  "face-detect": {
+    "sha256": "6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d",
+    "bytes": 109497761,
+    "licence": "MIT",
+    "source": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth",
+    "file": "face-detect-retinaface.v1.pth"
+  },
+  "face-parse": {
+    "sha256": "3d558d8d0e42c20224f13cf5a29c79eba2d59913419f945545d8cf7b72920de2",
+    "bytes": 85331193,
+    "licence": "MIT",
+    "source": "https://github.com/xinntao/facexlib/releases/download/v0.2.2/parsing_parsenet.pth",
+    "file": "face-parse-parsenet.v1.pth"
+  },
+  "fbcnn-color": {
+    "sha256": "8b0e4ef23d59cf7ac934a342cb31a17619e4fa4a0b3374a9d78c5174312387e8",
+    "bytes": 287755111,
+    "licence": "Apache-2.0",
+    "source": "https://github.com/jiaxi-jiang/FBCNN/releases/download/v1.0/fbcnn_color.pth",
+    "file": "fbcnn-color.v1.pth"
+  },
+  "film": {
+    "sha256": "5d48a9c8f1032f046d7dfcbed40299d51e615b4bd8bbfbb36a83c9a49c76aca9",
+    "bytes": 69048401,
+    "licence": "Apache-2.0",
+    "source": "https://github.com/dajes/frame-interpolation-pytorch/releases/download/v1.0.2/film_net_fp16.pt",
+    "file": "film-net-fp16.v1.pt"
+  },
+  "gfpgan-1.4": {
+    "sha256": "e2cd4703ab14f4d01fd1383a8a8b266f9a5833dacee8e6a79d3bf21a1b6be5ad",
+    "bytes": 348632874,
+    "licence": "Apache-2.0",
+    "source": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
+    "file": "gfpgan-1.4.v1.pth"
+  },
+  "nafnet-reds": {
+    "sha256": "175fe8b3cdf3abedfbc87769779c3d9f491e05bb2e73ea9d627883f90a4b2df3",
+    "bytes": 271756689,
+    "licence": "MIT",
+    "source": "https://drive.usercontent.google.com/download?id=14D4V4raNYIOhETfcuuLI3bGLB-OYIv6X&export=download&confirm=t",
+    "file": "nafnet-reds-w64.v1.pth"
+  },
+  "rife-4.26": {
+    "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94",
+    "bytes": 22674688,
+    "licence": "MIT",
+    "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
+    "file": "rife-4.26.v1.safetensors"
+  },
+  "scunet": {
+    "sha256": "fa78899ba2caec9d235a900e91d96c689da71c42029230c2028b00f09f809c2e",
+    "bytes": 71982841,
+    "licence": "Apache-2.0",
+    "source": "https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_psnr.pth",
+    "file": "scunet-real-psnr.v1.pth"
+  },
+  "seedvr2-3b": {
+    "sha256": "2fd0e03a3dad24e07086750360727ca437de4ecd456f769856e960ae93e2b304",
+    "bytes": 6783018808,
+    "licence": "Apache-2.0",
+    "source": "https://huggingface.co/numz/SeedVR2_comfyUI/resolve/main/seedvr2_ema_3b_fp16.safetensors",
+    "file": "seedvr2-ema-3b-fp16.v1.safetensors"
+  },
+  "seedvr2-code": {
+    "sha256": "4539bb100acdab465d628285b6dec59a7c432b5e364145176c03564029c39bdd",
+    "bytes": 4776725,
+    "licence": "Apache-2.0",
+    "source": "https://codeload.github.com/numz/ComfyUI-SeedVR2_VideoUpscaler/tar.gz/f7362118d67db1045f4374428a0f5c814c7d0b7a",
+    "file": "seedvr2-cli-f7362118.v1.tar.gz"
+  },
+  "seedvr2-vae": {
+    "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
+    "bytes": 501324814,
+    "licence": "Apache-2.0",
+    "source": "https://huggingface.co/numz/SeedVR2_comfyUI/resolve/main/ema_vae_fp16.safetensors",
+    "file": "seedvr2-ema-vae-fp16.v1.safetensors"
+  },
+  "ultrasharp": {
+    "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
+    "bytes": 66961958,
+    "licence": "BSD-3-Clause",
+    "source": "https://huggingface.co/uwg/upscaler/resolve/main/ESRGAN/4x-UltraSharp.pth",
+    "file": "esrgan-ultrasharp.v1.pth"
+  },
+  "nmdk": {
+    "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
+    "bytes": 66957746,
+    "licence": "BSD-3-Clause",
+    "source": "https://huggingface.co/uwg/upscaler/resolve/main/ESRGAN/4x_NMKD-Siax_200k.pth",
+    "file": "esrgan-nmdk-siax.v1.pth"
+  }
+}
