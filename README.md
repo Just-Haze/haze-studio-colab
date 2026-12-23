@@ -2,7 +2,7 @@
 
 The notebook and worker for Upscaler on [tikhaze.com/upscaler](https://tikhaze.com/upscaler): Boost, Crisp and Glide,
 running on your own free Google Colab GPU. Your files go from your browser to your Colab session through a private
-Cloudflare tunnel; Haze's servers never see them.
+Cloudflare tunnel, usually on Haze's own address. They pass through Haze's connection on the way and Haze never stores them.
 
 ## Use it
 
